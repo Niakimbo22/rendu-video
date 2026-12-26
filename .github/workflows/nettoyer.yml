@@ -1,0 +1,34 @@
+name: nettoyer
+# Le dépôt est public : rien n'y reste après un trailer.
+# Se lance seul à la fin de chaque rendu, réussi ou raté, et attend 30 min
+# avant d'effacer, le temps que la vidéo soit récupérée. Il rattrape aussi
+# les anciens trailers oubliés. À la main : onglet Actions › nettoyer.
+on:
+  workflow_run:
+    workflows: [rendu]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      essai:
+        description: Essai (dit ce qui serait effacé, sans rien effacer)
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  actions: write
+jobs:
+  nettoyer:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Laisser 30 min pour récupérer la vidéo
+        if: github.event_name == 'workflow_run'
+        run: sleep 1830
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - name: Effacer les rendus finis
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ESSAI: ${{ inputs.essai || false }}
+        run: bash nettoyer.sh
